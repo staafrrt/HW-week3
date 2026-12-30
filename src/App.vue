@@ -115,7 +115,7 @@
   //避免資料重複儲存
   const isSubmitting = ref(false);
 
-
+  //用computed，modal的標題會根據modalType自動換標題
   const modalTitle = computed(()=>{
     if(modalType.value === 'delete') return '刪除產品';
     if(modalType.value === 'edit') return '編輯產品';
@@ -131,30 +131,31 @@
     //有副圖就用，沒圖就空
     imagesUrl:[...(item.imagesUrl || [])],
    };
+   //開modal
    productModal.show();
   };
 
-  // 刪除產品
+  // 刪除產品，用id告訴後端要刪哪筆
   const deleteProduct = async () =>{
     try{
       await axios.delete(`${baseUrl}/api/${apiPath}/admin/product/${editProduct.value.id}`);
       productModal.hide();
+      //成功後關modal，重新取得列表
       await getProducts();
     } catch(error){
       alert(`刪除失敗:${error.response?.data?.message}`);
     }
   };
 
-  //儲存新增的產品
+  //儲存產品，新增和編輯都用
   const saveProduct = async()=>{
-    
-
-      //把沒網址的圖拿掉
+    //先拿掉空的副圖網址
     const data ={
       ...editProduct.value,
       imagesUrl:editProduct.value.imagesUrl.filter((url) => url.trim() !==''),
     };
     isSubmitting.value = true;
+    //照 modalType 決定怎麼送資料
     try{
       if(modalType.value === 'new'){
         await axios.post(`${baseUrl}/api/${apiPath}/admin/product`, { data });
@@ -166,14 +167,13 @@
     } catch(error){
       alert(`儲存失敗QQ : ${error.response?.data?.message}`);
     } finally{
+      //不管成功或失敗都會把按鈕解開
       isSubmitting.value = false;
     }
-
-
   };
 
   onMounted(() => {
-
+    //寫在onMounted裡面，畫面出現才抓得到
     productModal = new Modal(modalBox.value,{ keyboard: false });
 
     // 檢查cookie裡的token：驗證通過就直接進產品畫面，沒有token或驗證失敗則留在登入畫面
@@ -277,7 +277,7 @@
     <p class="mt-4 mb-0 text-secondary">&copy; 2021~∞ - 六角學院</p>
   </div>
 
-    <!-- 彈出視窗 -->
+  <!-- 彈出視窗 -->
   <div class="modal fade" ref="modalBox" tabindex="-1">
     <div class="modal-dialog modal-xl">
       <div class="modal-content">
@@ -285,6 +285,8 @@
           <h5 class="modal-title">{{modalTitle}}</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
+        <!-- 用v-model讓input和editProduct同步，
+        新增時用 emptyProduct 當空白資料，編輯時用該產品的資料。 -->
         <div class="modal-body">
           <p v-if="modalType === 'delete'"> 確定要刪除{{editProduct.title}}嗎?</p>
           <form v-else @submit.prevent>
