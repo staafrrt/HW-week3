@@ -83,7 +83,12 @@
       // 設定登入成功
       loginSuccess.value = true;
     } catch (error) {
+        //驗證失敗，清除 cookie 與 axios header，避免下次還拿舊 token 驗證
+      document.cookie =
+        "hexToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;";
+      delete axios.defaults.headers.common.Authorization;
       console.error(error.response?.data?.message);
+
     }
   };
 
@@ -94,7 +99,7 @@
   // modal裡在處理的產品
   const editProduct = ref({});
 
-  // 新增產品時的資料
+  // 新增產品時的資料欄位
   const emptyProduct = {
     title:'',
     category:'',
@@ -107,6 +112,9 @@
     imagesUrl:[],
     imageUrl:''
   }
+  //避免資料重複儲存
+  const isSubmitting = ref(false);
+
 
   const modalTitle = computed(()=>{
     if(modalType.value === 'delete') return '刪除產品';
@@ -135,6 +143,33 @@
     } catch(error){
       alert(`刪除失敗:${error.response?.data?.message}`);
     }
+  };
+
+  //儲存新增的產品
+  const saveProduct = async()=>{
+    
+
+      //把沒網址的圖拿掉
+    const data ={
+      ...editProduct.value,
+      imagesUrl:editProduct.value.imagesUrl.filter((url) => url.trim() !==''),
+    };
+    isSubmitting.value = true;
+    try{
+      if(modalType.value === 'new'){
+        await axios.post(`${baseUrl}/api/${apiPath}/admin/product`, { data });
+      } else{
+        await axios.put(`${baseUrl}/api/${apiPath}/admin/product/${editProduct.value.id}`,{ data });
+      }
+      productModal.hide();
+      await getProducts();
+    } catch(error){
+      alert(`儲存失敗QQ : ${error.response?.data?.message}`);
+    } finally{
+      isSubmitting.value = false;
+    }
+
+
   };
 
   onMounted(() => {
@@ -307,6 +342,9 @@
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
           <!-- 只有在刪除模式時，才跑出確認刪除按鈕 -->
           <button v-if="modalType === 'delete'" type="button" class="btn btn-danger" v-on:click="deleteProduct">確認刪除</button>
+          <button v-else type="button" class="btn btn-primary" :disabled="isSubmitting"v-on:click="saveProduct">
+            {{ isSubmitting? '儲存中...':'儲存' }}
+          </button>
         </div>
       </div>
     </div>
